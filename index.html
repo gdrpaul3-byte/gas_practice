@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>10초 타이머 맞추기 게임</title>
+  <meta name="description" content="정확히 10초를 맞춰보세요! 시간 감각 측정 게임">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0a0e1a;
+      --bg-secondary: #111827;
+      --bg-card: rgba(17, 24, 39, 0.8);
+      --accent-cyan: #06d6a0;
+      --accent-blue: #118ab2;
+      --accent-pink: #ef476f;
+      --accent-yellow: #ffd166;
+      --accent-purple: #7c3aed;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --glass-bg: rgba(255, 255, 255, 0.04);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --shadow-glow: 0 0 40px rgba(6, 214, 160, 0.15);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+    }
+
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background:
+        radial-gradient(ellipse at 20% 50%, rgba(6, 214, 160, 0.06) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 20%, rgba(124, 58, 237, 0.06) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 80%, rgba(17, 138, 178, 0.06) 0%, transparent 50%);
+      animation: bgFloat 20s ease-in-out infinite;
+      z-index: -1;
+    }
+
+    @keyframes bgFloat {
+
+      0%,
+      100% {
+        transform: translate(0, 0) rotate(0deg);
+      }
+
+      33% {
+        transform: translate(2%, -2%) rotate(1deg);
+      }
+
+      66% {
+        transform: translate(-1%, 1%) rotate(-0.5deg);
+      }
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      padding: 2.5rem 1rem 1rem;
+      width: 100%;
+      max-width: 600px;
+    }
+
+    .header h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue), var(--accent-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.4rem;
+      letter-spacing: -0.02em;
+    }
+
+    .header p {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      font-weight: 300;
+    }
+
+    /* Main container */
+    .game-container {
+      width: 100%;
+      max-width: 480px;
+      padding: 0 1.2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    /* Timer display */
+    .timer-section {
+      width: 100%;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      padding: 2.5rem 2rem;
+      text-align: center;
+      backdrop-filter: blur(20px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .timer-section::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent-cyan), var(--accent-purple), transparent);
+      opacity: 0.6;
+    }
+
+    .timer-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      margin-bottom: 1rem;
+      font-weight: 600;
+    }
+
+    .timer-display {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 4.5rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1;
+      margin-bottom: 0.5rem;
+      transition: color 0.3s ease;
+      text-shadow: 0 0 30px rgba(6, 214, 160, 0.2);
+    }
+
+    .timer-display.running {
+      color: var(--accent-cyan);
+      text-shadow: 0 0 40px rgba(6, 214, 160, 0.4);
+    }
+
+    .timer-display.stopped {
+      color: var(--accent-yellow);
+      text-shadow: 0 0 40px rgba(255, 209, 102, 0.4);
+    }
+
+    .timer-unit {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    /* Progress bar */
+    .progress-container {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 3px;
+      margin-top: 1.5rem;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue), var(--accent-purple));
+      transition: width 0.05s linear;
+    }
+
+    .progress-bar.over {
+      background: linear-gradient(90deg, var(--accent-pink), #ff6b6b);
+    }
+
+    /* Buttons */
+    .btn-container {
+      display: flex;
+      gap: 1rem;
+      width: 100%;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 1rem 1.5rem;
+      border: none;
+      border-radius: 16px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      overflow: hidden;
+      letter-spacing: 0.02em;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-start {
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+      color: #0a0e1a;
+      box-shadow: 0 4px 20px rgba(6, 214, 160, 0.3);
+    }
+
+    .btn-start:hover {
+      box-shadow: 0 6px 30px rgba(6, 214, 160, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .btn-stop {
+      background: linear-gradient(135deg, var(--accent-pink), #ff6b6b);
+      color: white;
+      box-shadow: 0 4px 20px rgba(239, 71, 111, 0.3);
+    }
+
+    .btn-stop:hover {
+      box-shadow: 0 6px 30px rgba(239, 71, 111, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .btn-stop:disabled {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      box-shadow: none;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-reset {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+    }
+
+    .btn-reset:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      transform: translateY(-2px);
+    }
+
+    /* Result display */
+    .result-section {
+      width: 100%;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 1.8rem;
+      backdrop-filter: blur(20px);
+      display: none;
+      animation: slideUp 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .result-section.visible {
+      display: block;
+    }
+
+    @keyframes slideUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .result-title {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      margin-bottom: 1rem;
+      font-weight: 600;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .result-item {
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 14px;
+      padding: 1rem;
+      text-align: center;
+    }
+
+    .result-item .label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 0.4rem;
+    }
+
+    .result-item .value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .result-item .value.good {
+      color: var(--accent-cyan);
+    }
+
+    .result-item .value.okay {
+      color: var(--accent-yellow);
+    }
+
+    .result-item .value.bad {
+      color: var(--accent-pink);
+    }
+
+    .result-emoji {
+      font-size: 2.5rem;
+      text-align: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .result-message {
+      text-align: center;
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+
+    /* History */
+    .history-section {
+      width: 100%;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 1.8rem;
+      backdrop-filter: blur(20px);
+      margin-bottom: 2rem;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .history-title {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      font-weight: 600;
+    }
+
+    .history-count {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .history-list::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .history-list::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+    }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 1rem;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      transition: background 0.2s;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateX(-10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    .history-item:hover {
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .history-item .trial-num {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      min-width: 50px;
+    }
+
+    .history-item .trial-time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .history-item .trial-error {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+      font-weight: 600;
+      min-width: 80px;
+      text-align: right;
+    }
+
+    .history-item .trial-error.good {
+      color: var(--accent-cyan);
+    }
+
+    .history-item .trial-error.okay {
+      color: var(--accent-yellow);
+    }
+
+    .history-item .trial-error.bad {
+      color: var(--accent-pink);
+    }
+
+    .history-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--glass-border);
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-item .stat-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.25rem;
+    }
+
+    .stat-item .stat-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .empty-history {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      padding: 2rem 0;
+    }
+
+    /* Save button (for future GAS integration) */
+    .btn-save {
+      width: 100%;
+      padding: 0.9rem;
+      background: linear-gradient(135deg, var(--accent-purple), #6d28d9);
+      color: white;
+      border: none;
+      border-radius: 14px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 0.5rem;
+      transition: all 0.25s ease;
+      box-shadow: 0 4px 20px rgba(124, 58, 237, 0.25);
+      display: none;
+    }
+
+    .btn-save.visible {
+      display: block;
+    }
+
+    .btn-save:hover {
+      box-shadow: 0 6px 30px rgba(124, 58, 237, 0.4);
+      transform: translateY(-2px);
+    }
+
+    .btn-save:active {
+      transform: scale(0.97);
+    }
+
+    .btn-save:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Participant input */
+    .participant-section {
+      width: 100%;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 1.5rem;
+      backdrop-filter: blur(20px);
+    }
+
+    .input-group {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .input-group label {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .input-group input {
+      flex: 1;
+      padding: 0.7rem 1rem;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      color: var(--text-primary);
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.3s;
+    }
+
+    .input-group input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .input-group input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Toast notification */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: var(--bg-secondary);
+      border: 1px solid var(--glass-border);
+      color: var(--text-primary);
+      padding: 0.8rem 1.5rem;
+      border-radius: 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 1000;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.success {
+      border-color: rgba(6, 214, 160, 0.3);
+    }
+
+    .toast.error {
+      border-color: rgba(239, 71, 111, 0.3);
+    }
+
+    /* Responsive */
+    @media (max-width: 500px) {
+      .header h1 {
+        font-size: 1.6rem;
+      }
+
+      .timer-display {
+        font-size: 3.5rem;
+      }
+
+      .result-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .history-stats {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="header">
+    <h1>⏱ 10초 타이머 챌린지</h1>
+    <p>정확히 10.000초에 멈춰보세요!</p>
+  </header>
+
+  <main class="game-container">
+
+    <!-- Participant Info -->
+    <section id="participant-section" class="participant-section">
+      <div class="input-group">
+        <label for="participant-id">이름 / ID</label>
+        <input type="text" id="participant-id" placeholder="예: 홍길동" autocomplete="off">
+      </div>
+    </section>
+
+    <!-- Timer Section -->
+    <section class="timer-section">
+      <div class="timer-label">경과 시간</div>
+      <div id="timer-display" class="timer-display">0.000</div>
+      <div class="timer-unit">seconds</div>
+      <div class="progress-container">
+        <div id="progress-bar" class="progress-bar"></div>
+      </div>
+    </section>
+
+    <!-- Buttons -->
+    <div class="btn-container">
+      <button id="btn-start" class="btn btn-start" onclick="startTimer()">▶ 시작</button>
+      <button id="btn-stop" class="btn btn-stop" onclick="stopTimer()" disabled>■ 정지</button>
+    </div>
+
+    <!-- Result -->
+    <section id="result-section" class="result-section">
+      <div id="result-emoji" class="result-emoji"></div>
+      <div id="result-message" class="result-message"></div>
+      <div class="result-grid">
+        <div class="result-item">
+          <div class="label">측정 시간</div>
+          <div id="result-time" class="value good">—</div>
+        </div>
+        <div class="result-item">
+          <div class="label">오차</div>
+          <div id="result-error" class="value good">—</div>
+        </div>
+        <div class="result-item">
+          <div class="label">방향</div>
+          <div id="result-direction" class="value good">—</div>
+        </div>
+        <div class="result-item">
+          <div class="label">정확도</div>
+          <div id="result-accuracy" class="value good">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- History -->
+    <section class="history-section">
+      <div class="history-header">
+        <span class="history-title">📋 기록</span>
+        <span id="history-count" class="history-count">0회</span>
+      </div>
+      <div id="history-list" class="history-list">
+        <div class="empty-history">아직 기록이 없습니다</div>
+      </div>
+      <div id="history-stats" class="history-stats" style="display:none;">
+        <div class="stat-item">
+          <div class="stat-label">평균 오차</div>
+          <div id="stat-avg" class="stat-value">—</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">최소 오차</div>
+          <div id="stat-best" class="stat-value">—</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">최대 오차</div>
+          <div id="stat-worst" class="stat-value">—</div>
+        </div>
+      </div>
+      <button id="btn-save" class="btn-save" onclick="saveToSheet()">
+        📊 Google Sheets에 저장
+      </button>
+    </section>
+
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // =============================================
+    // Game State
+    // =============================================
+    const TARGET_TIME = 10.000; // 목표: 10초
+    let startTime = null;
+    let animationFrameId = null;
+    let isRunning = false;
+    let stoppedTime = 0;
+    let trialHistory = []; // { trial, time, error, direction, accuracy, timestamp }
+
+    // DOM Elements
+    const timerDisplay = document.getElementById('timer-display');
+    const progressBar = document.getElementById('progress-bar');
+    const btnStart = document.getElementById('btn-start');
+    const btnStop = document.getElementById('btn-stop');
+    const resultSection = document.getElementById('result-section');
+    const historyList = document.getElementById('history-list');
+    const historyCount = document.getElementById('history-count');
+    const historyStats = document.getElementById('history-stats');
+    const btnSave = document.getElementById('btn-save');
+
+    // =============================================
+    // Timer Logic
+    // =============================================
+    function startTimer() {
+      if (isRunning) return;
+
+      // Reset display
+      resultSection.classList.remove('visible');
+      timerDisplay.className = 'timer-display running';
+      timerDisplay.textContent = '0.000';
+      progressBar.style.width = '0%';
+      progressBar.classList.remove('over');
+
+      // Start
+      isRunning = true;
+      startTime = performance.now();
+      btnStart.disabled = true;
+      btnStart.textContent = '⏳ 진행중...';
+      btnStop.disabled = false;
+
+      updateTimer();
+    }
+
+    function updateTimer() {
+      if (!isRunning) return;
+
+      const elapsed = (performance.now() - startTime) / 1000;
+      timerDisplay.textContent = elapsed.toFixed(3);
+
+      // Progress bar (0% ~ 100% for 0 ~ 10s, then turns red)
+      const progress = Math.min((elapsed / TARGET_TIME) * 100, 100);
+      progressBar.style.width = progress + '%';
+
+      if (elapsed > TARGET_TIME) {
+        progressBar.classList.add('over');
+      }
+
+      animationFrameId = requestAnimationFrame(updateTimer);
+    }
+
+    function stopTimer() {
+      if (!isRunning) return;
+
+      // Record time
+      stoppedTime = (performance.now() - startTime) / 1000;
+      isRunning = false;
+      cancelAnimationFrame(animationFrameId);
+
+      // Update display
+      timerDisplay.textContent = stoppedTime.toFixed(3);
+      timerDisplay.className = 'timer-display stopped';
+
+      btnStart.disabled = false;
+      btnStart.textContent = '▶ 다시 시작';
+      btnStop.disabled = true;
+
+      // Calculate results
+      showResult(stoppedTime);
+    }
+
+    // =============================================
+    // Result & History
+    // =============================================
+    function showResult(time) {
+      const error = Math.abs(time - TARGET_TIME);
+      const direction = time < TARGET_TIME ? '빠름 ⚡' : time > TARGET_TIME ? '느림 🐢' : '완벽! ✨';
+      const signedError = time - TARGET_TIME;
+      const accuracy = Math.max(0, (1 - error / TARGET_TIME) * 100);
+
+      // Determine rating
+      let emoji, message, colorClass;
+      if (error <= 0.05) {
+        emoji = '🏆';
+        message = '놀랍습니다! 거의 완벽해요!';
+        colorClass = 'good';
+      } else if (error <= 0.2) {
+        emoji = '🎯';
+        message = '훌륭해요! 아주 정확합니다!';
+        colorClass = 'good';
+      } else if (error <= 0.5) {
+        emoji = '👍';
+        message = '좋아요! 꽤 괜찮은 감각이에요!';
+        colorClass = 'okay';
+      } else if (error <= 1.0) {
+        emoji = '😊';
+        message = '나쁘지 않아요! 조금만 더 연습해봐요';
+        colorClass = 'okay';
+      } else {
+        emoji = '💪';
+        message = '다시 도전해보세요!';
+        colorClass = 'bad';
+      }
+
+      // Update result section
+      document.getElementById('result-emoji').textContent = emoji;
+      document.getElementById('result-message').textContent = message;
+      document.getElementById('result-time').textContent = time.toFixed(3) + 's';
+      document.getElementById('result-time').className = 'value ' + colorClass;
+      document.getElementById('result-error').textContent = (signedError >= 0 ? '+' : '') + signedError.toFixed(3) + 's';
+      document.getElementById('result-error').className = 'value ' + colorClass;
+      document.getElementById('result-direction').textContent = direction;
+      document.getElementById('result-direction').className = 'value ' + colorClass;
+      document.getElementById('result-accuracy').textContent = accuracy.toFixed(1) + '%';
+      document.getElementById('result-accuracy').className = 'value ' + colorClass;
+
+      resultSection.classList.add('visible');
+
+      // Add to history
+      const trial = {
+        trial: trialHistory.length + 1,
+        time: parseFloat(time.toFixed(3)),
+        error: parseFloat(error.toFixed(3)),
+        signedError: parseFloat(signedError.toFixed(3)),
+        direction: time < TARGET_TIME ? 'early' : time > TARGET_TIME ? 'late' : 'perfect',
+        accuracy: parseFloat(accuracy.toFixed(1)),
+        timestamp: new Date().toISOString()
+      };
+      trialHistory.push(trial);
+
+      updateHistory();
+    }
+
+    function updateHistory() {
+      // Update count
+      historyCount.textContent = trialHistory.length + '회';
+
+      // Build list (newest first)
+      let html = '';
+      for (let i = trialHistory.length - 1; i >= 0; i--) {
+        const t = trialHistory[i];
+        let colorClass = t.error <= 0.2 ? 'good' : t.error <= 1.0 ? 'okay' : 'bad';
+        const sign = t.signedError >= 0 ? '+' : '';
+        html += `
+          <div class="history-item">
+            <span class="trial-num">#${t.trial}</span>
+            <span class="trial-time">${t.time.toFixed(3)}s</span>
+            <span class="trial-error ${colorClass}">${sign}${t.signedError.toFixed(3)}s</span>
+          </div>
+        `;
+      }
+      historyList.innerHTML = html;
+
+      // Update stats
+      if (trialHistory.length > 0) {
+        historyStats.style.display = '';
+        const errors = trialHistory.map(t => t.error);
+        const avg = errors.reduce((a, b) => a + b, 0) / errors.length;
+        const best = Math.min(...errors);
+        const worst = Math.max(...errors);
+
+        document.getElementById('stat-avg').textContent = avg.toFixed(3) + 's';
+        document.getElementById('stat-best').textContent = best.toFixed(3) + 's';
+        document.getElementById('stat-worst').textContent = worst.toFixed(3) + 's';
+
+        // Show save button when there are records
+        btnSave.classList.add('visible');
+      }
+    }
+
+    // =============================================
+    // Google Apps Script Integration
+    // =============================================
+    // ★ GAS 웹앱 URL을 여기에 입력하세요
+    const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxppktqtwUx9XUC_vte0wkzS3IO6zYCtaaAVW9Csd3QhF1x7tUmoM8Ej5Cdhqpj9lXDqA/exec'; // 예: 'https://script.google.com/macros/s/XXXXX/exec'
+
+    async function saveToSheet() {
+      const participantId = document.getElementById('participant-id').value.trim();
+
+      if (!participantId) {
+        showToast('이름/ID를 입력해주세요!', 'error');
+        document.getElementById('participant-id').focus();
+        return;
+      }
+
+      if (trialHistory.length === 0) {
+        showToast('저장할 기록이 없습니다.', 'error');
+        return;
+      }
+
+      if (!GAS_WEB_APP_URL) {
+        showToast('⚠️ GAS 웹앱 URL이 설정되지 않았습니다.', 'error');
+        console.log('====== 저장할 데이터 ======');
+        console.log(JSON.stringify(getPayload(participantId), null, 2));
+        showToast('콘솔에 데이터가 출력되었습니다 (F12)', 'success');
+        return;
+      }
+
+      btnSave.disabled = true;
+      btnSave.textContent = '⏳ 저장 중...';
+
+      try {
+        const payload = getPayload(participantId);
+
+        const response = await fetch(GAS_WEB_APP_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        showToast('✅ Google Sheets에 저장되었습니다!', 'success');
+      } catch (err) {
+        console.error('Save error:', err);
+        showToast('❌ 저장 실패: ' + err.message, 'error');
+      } finally {
+        btnSave.disabled = false;
+        btnSave.textContent = '📊 Google Sheets에 저장';
+      }
+    }
+
+    function getPayload(participantId) {
+      return {
+        participantId: participantId,
+        totalTrials: trialHistory.length,
+        trials: trialHistory.map(t => ({
+          trial: t.trial,
+          time: t.time,
+          error: t.error,
+          signedError: t.signedError,
+          direction: t.direction,
+          accuracy: t.accuracy,
+          timestamp: t.timestamp
+        })),
+        summary: {
+          avgError: parseFloat((trialHistory.reduce((s, t) => s + t.error, 0) / trialHistory.length).toFixed(3)),
+          bestError: parseFloat(Math.min(...trialHistory.map(t => t.error)).toFixed(3)),
+          worstError: parseFloat(Math.max(...trialHistory.map(t => t.error)).toFixed(3)),
+          avgAccuracy: parseFloat((trialHistory.reduce((s, t) => s + t.accuracy, 0) / trialHistory.length).toFixed(1))
+        },
+        savedAt: new Date().toISOString()
+      };
+    }
+
+    // =============================================
+    // Toast Notification
+    // =============================================
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.className = 'toast show ' + type;
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 3000);
+    }
+
+    // =============================================
+    // Keyboard Shortcut
+    // =============================================
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (isRunning) {
+          stopTimer();
+        } else {
+          startTimer();
+        }
+      }
+    });
+  </script>
+</body>
+
+</html>
